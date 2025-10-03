@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event QR Scanner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator/qrcode.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+        #qr-reader { border-radius: 0.75rem; overflow: hidden; }
+        .fade-in { animation: fadeIn 0.5s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        .modal { transition: opacity 0.25s ease; }
+        .modal-active { overflow-x: hidden; overflow-y: auto; }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+
+    <div class="w-full max-w-md mx-auto bg-white rounded-2xl shadow-2xl p-6 md:p-8">
+
+        <!-- Login Section -->
+        <div id="login-section" class="space-y-6">
+            <div class="text-center">
+                <i class="fas fa-shield-halved text-5xl text-indigo-600"></i>
+                <h1 class="text-2xl font-bold text-gray-800 mt-4">Authorized Personnel Login</h1>
+                <p class="text-gray-500">Please enter your credentials to continue.</p>
+            </div>
+            <div id="login-error" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg" role="alert">
+                <strong class="font-bold">Error:</strong>
+                <span class="block sm:inline">Invalid username or password.</span>
+            </div>
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label for="username" class="block text-sm font-medium text-gray-700">Username</label>
+                    <input type="text" id="username" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+                <div>
+                    <label for="password" class="block text-sm font-medium text-gray-700">Password</label>
+                    <input type="password" id="password" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+                <button type="submit" class="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                    Login
+                </button>
+            </form>
+        </div>
+
+        <!-- App Section (Scanner and Details) -->
+        <div id="app-section" class="hidden">
+            <header class="flex justify-between items-center mb-6">
+                <div class="flex items-center space-x-2">
+                    <img src="https://placehold.co/40x40/6366f1/ffffff?text=LOGO" alt="Company Logo" class="h-10 w-10 rounded-full">
+                    <h1 class="text-xl font-bold text-gray-800">Event Check-in</h1>
+                </div>
+                <button id="logout-button" class="text-sm text-gray-600 hover:text-indigo-600 font-medium">
+                    <i class="fas fa-sign-out-alt mr-1"></i>Logout
+                </button>
+            </header>
+            <div id="main-view">
+                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <button id="show-scanner-button" class="w-full flex items-center justify-center py-4 px-4 border border-transparent rounded-md shadow-sm text-lg font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                        <i class="fas fa-qrcode mr-3"></i>Scan ID
+                    </button>
+                    <button id="show-register-button" class="w-full flex items-center justify-center py-4 px-4 border border-gray-300 rounded-md shadow-sm text-lg font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                        <i class="fas fa-user-plus mr-3"></i>Register New
+                    </button>
+                </div>
+                <div id="scanner-container" class="hidden">
+                    <div class="bg-gray-50 p-4 rounded-lg text-center mb-4">
+                        <p class="font-medium text-gray-700">Scan Attendee ID Card</p>
+                        <p class="text-sm text-gray-500">Position the QR code within the frame.</p>
+                    </div>
+                    <div id="qr-reader" class="w-full"></div>
+                    <div id="scan-status" class="mt-4 text-center text-sm font-medium text-gray-500"></div>
+                </div>
+            </div>
+            <div id="details-view" class="hidden fade-in"></div>
+            <button id="back-to-main-button" class="hidden mt-6 w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700">
+                <i class="fas fa-arrow-left mr-2"></i>Back to Main Menu
+            </button>
+        </div>
+    </div>
+    
+    <!-- On-Spot Registration Modal -->
+    <div id="register-modal" class="modal-active hidden fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-md p-6 m-4 fade-in">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold text-gray-800">On-Spot Registration</h3>
+                <button id="close-modal-button" class="text-gray-500 hover:text-gray-800">
+                    <i class="fas fa-times text-2xl"></i>
+                </button>
+            </div>
+            <div id="registration-form-container">
+                <form id="registration-form" class="space-y-4">
+                     <div>
+                        <label for="reg-name" class="block text-sm font-medium text-gray-700">Full Name</label>
+                        <input type="text" id="reg-name" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                     <div>
+                        <label for="reg-phone" class="block text-sm font-medium text-gray-700">Phone Number</label>
+                        <input type="tel" id="reg-phone" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                     <div>
+                        <label for="reg-details" class="block text-sm font-medium text-gray-700">Other Details</label>
+                        <input type="text" id="reg-details" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                    <button type="submit" id="submit-reg-button" class="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700">
+                        Register Attendee
+                    </button>
+                </form>
+            </div>
+            <div id="registration-success-container" class="hidden text-center">
+                 <h3 class="text-xl font-bold text-green-600">Registration Successful!</h3>
+                 <p class="text-gray-600 mt-2">Attendee ID:</p>
+                 <p id="new-attendee-id" class="font-mono bg-gray-100 p-2 rounded-md text-lg my-2"></p>
+                 <p class="text-sm text-gray-500">Scan the QR Code below for check-in.</p>
+                 <div id="new-qr-code" class="mt-4 flex justify-center"></div>
+                 <button id="finish-reg-button" class="mt-6 w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getDatabase, ref, get, set, child, push } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+        // --- Your personal Firebase configuration has been inserted here with the corrected storageBucket ---
+        const firebaseConfigString = typeof __firebase_config !== 'undefined' 
+            ? __firebase_config 
+            : '{"apiKey":"AIzaSyDxGkycirOum-_LbA9LPmPWngZeZLyB3Zg","authDomain":"event-manger-96c1c.firebaseapp.com","databaseURL":"https://event-manger-96c1c-default-rtdb.firebaseio.com","projectId":"event-manger-96c1c","storageBucket":"event-manger-96c1c.appspot.com","messagingSenderId":"381808438585","appId":"1:381808438585:web:0abbf86b28a7a22ee50ce8","measurementId":"G-27KGW0DFCD"}';
+        
+        // --- End of configuration ---
+        
+        let firebaseConfig;
+        try {
+            firebaseConfig = JSON.parse(firebaseConfigString);
+        } catch (e) {
+            console.error("Firebase configuration error: Could not parse firebaseConfigString. Make sure it's a valid JSON string.", e);
+            document.body.innerHTML = '<div class="text-red-500 text-center p-8">FATAL ERROR: Firebase configuration is invalid. Please check the console (F12) for details.</div>';
+        }
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const auth = getAuth(app);
+        
+        const authorizedUsers = { "user1": "pass123", "user2": "pass456" };
+        let html5QrCode;
+        
+        const loginSection = document.getElementById('login-section'), appSection = document.getElementById('app-section'), loginForm = document.getElementById('login-form'), loginError = document.getElementById('login-error'), logoutButton = document.getElementById('logout-button'), mainView = document.getElementById('main-view'), scannerContainer = document.getElementById('scanner-container'), showScannerButton = document.getElementById('show-scanner-button'), showRegisterButton = document.getElementById('show-register-button'), detailsView = document.getElementById('details-view'), backToMainButton = document.getElementById('back-to-main-button'), scanStatus = document.getElementById('scan-status'), registerModal = document.getElementById('register-modal'), closeModalButton = document.getElementById('close-modal-button'), registrationForm = document.getElementById('registration-form'), regFormContainer = document.getElementById('registration-form-container'), regSuccessContainer = document.getElementById('registration-success-container'), finishRegButton = document.getElementById('finish-reg-button');
+
+        loginForm.addEventListener('submit', (e) => { e.preventDefault(); const u = document.getElementById('username').value, p = document.getElementById('password').value; if (authorizedUsers[u] && authorizedUsers[u] === p) { loginSection.classList.add('hidden'); appSection.classList.remove('hidden'); } else { loginError.classList.remove('hidden'); } });
+        logoutButton.addEventListener('click', () => { stopScanner(); appSection.classList.add('hidden'); loginSection.classList.remove('hidden'); loginForm.reset(); loginError.classList.add('hidden'); switchToMainView(); });
+        showScannerButton.addEventListener('click', () => { mainView.classList.add('hidden'); scannerContainer.classList.remove('hidden'); backToMainButton.classList.remove('hidden'); startScanner(); });
+        backToMainButton.addEventListener('click', switchToMainView);
+        function switchToMainView() { stopScanner(); detailsView.innerHTML = ''; detailsView.classList.add('hidden'); scannerContainer.classList.add('hidden'); backToMainButton.classList.add('hidden'); mainView.classList.remove('hidden'); scanStatus.textContent = ''; }
+        function startScanner() { if (!html5QrCode) { html5QrCode = new Html5Qrcode("qr-reader"); } if (html5QrCode.isScanning) return; const config = { fps: 10, qrbox: { width: 250, height: 250 } }; html5QrCode.start({ facingMode: "environment" }, config, onScanSuccess, () => {}); }
+        function stopScanner() { if (html5QrCode && html5QrCode.isScanning) { html5QrCode.stop().catch(err => {}); } }
+        async function onScanSuccess(decodedText) { scanStatus.textContent = `Processing ID...`; scanStatus.classList.remove('text-red-500'); scanStatus.classList.add('text-green-500'); stopScanner(); await fetchAttendeeDetails(decodedText); }
+        async function fetchAttendeeDetails(attendeeId) { try { const snapshot = await get(child(ref(db), `attendees/${attendeeId}`)); if (snapshot.exists()) { scannerContainer.classList.add('hidden'); renderAttendeeDetails(attendeeId, snapshot.val()); detailsView.classList.remove('hidden'); } else { scanStatus.textContent = `Error: No attendee with ID: ${attendeeId}`; scanStatus.classList.add('text-red-500'); setTimeout(() => { if(scannerContainer.classList.contains('hidden')) return; startScanner();}, 2000); } } catch (e) { console.error(e); scanStatus.textContent = 'Database connection error.'; scanStatus.classList.add('text-red-500'); setTimeout(() => { if(scannerContainer.classList.contains('hidden')) return; startScanner();}, 2000); } }
+        function renderAttendeeDetails(id, data) { const now = new Date(), hour = now.getHours(); const meals = { day1_breakfast: {s:7,e:10,l:"Day 1: Breakfast"}, day1_lunch:{s:12,e:15,l:"Day 1: Lunch"}, day1_dinner:{s:19,e:22,l:"Day 1: Dinner"}, day2_breakfast:{s:7,e:10,l:"Day 2: Breakfast"}, day2_lunch:{s:12,e:15,l:"Day 2: Lunch"}}; let mealsData = data.meals||{}, taken=Object.values(mealsData).filter(b=>b).length, mealsHtml='<div class="space-y-3">'; for(const[k,c]of Object.entries(meals)){ let isChecked=mealsData[k], inTime=hour>=c.s&&hour<c.e; if(inTime&&!isChecked){mealsData[k]=true; updateMealStatus(id,k,true); taken++;} const isDisabled = isChecked||(!isChecked&&!inTime); mealsHtml+=`<label for="${k}" class="flex items-center justify-between p-3 rounded-lg ${isChecked?'bg-green-100':'bg-gray-100'} ${isDisabled&&!isChecked?'opacity-50':''}"><span class="font-medium ${isChecked?'text-green-800':'text-gray-700'}">${c.l}</span><input type="checkbox" id="${k}" class="hidden" ${isChecked?'checked':''}${isDisabled?' disabled':''}><div class="w-6 h-6 border-2 rounded-md flex items-center justify-center ${isChecked?'bg-indigo-600 border-indigo-600':'border-gray-300'}">${isChecked?'<i class="fas fa-check text-white text-sm"></i>':''}</div></label>`;} mealsHtml+='</div>'; detailsView.innerHTML=`<div class="text-center border-b pb-4 mb-4"><i class="fas fa-user-circle text-6xl text-gray-400"></i><h2 class="text-2xl font-bold text-gray-900 mt-2">${data.name}</h2><p class="text-gray-600">${data.phone_number||'No phone'}</p><p class="text-sm text-gray-500">${data.details||''}</p></div><div><h3 class="font-semibold text-lg text-gray-800 mb-2">Food Check-in</h3>${mealsHtml}<div class="text-center mt-4 p-3 rounded-lg ${taken>=5?'bg-yellow-100 text-yellow-800':'bg-blue-100 text-blue-800'}"><p class="font-medium">${taken} of 5 meals taken.</p>${taken>=5?'<p>All meals consumed.</p>':''}</div></div>`; }
+        async function updateMealStatus(id, meal, status) { await set(ref(db, `attendees/${id}/meals/${meal}`), status); }
+        showRegisterButton.addEventListener('click', () => registerModal.classList.remove('hidden')); closeModalButton.addEventListener('click', () => registerModal.classList.add('hidden')); finishRegButton.addEventListener('click', () => { registerModal.classList.add('hidden'); setTimeout(() => { regFormContainer.classList.remove('hidden'); regSuccessContainer.classList.add('hidden'); registrationForm.reset(); }, 300); });
+        registrationForm.addEventListener('submit', async (e) => { e.preventDefault(); const btn = document.getElementById('submit-reg-button'); btn.disabled = true; btn.textContent = 'Registering...'; const newData = { name: document.getElementById('reg-name').value, phone_number: document.getElementById('reg-phone').value, details: document.getElementById('reg-details').value, registered_at: new Date().toISOString(), meals: { day1_breakfast: false, day1_lunch: false, day1_dinner: false, day2_breakfast: false, day2_lunch: false } }; try { const newRef = push(ref(db, 'attendees')); await set(newRef, newData); showRegistrationSuccess(newRef.key); } catch (err) { console.error(err); alert("Could not register."); } finally { btn.disabled = false; btn.textContent = 'Register Attendee'; } });
+        function showRegistrationSuccess(newId) { document.getElementById('new-attendee-id').textContent = newId; regFormContainer.classList.add('hidden'); regSuccessContainer.classList.remove('hidden'); const qr = qrcode(0, 'L'); qr.addData(newId); qr.make(); document.getElementById('new-qr-code').innerHTML = qr.createImgTag(5); }
+        (async () => { try { if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) { await signInWithCustomToken(auth, __initial_auth_token); } else { await signInAnonymously(auth); } } catch (e) { console.error("Auth failed:", e); } })();
+    </script>
+</body>
+</html>
+
